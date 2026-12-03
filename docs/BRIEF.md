@@ -459,10 +459,15 @@ Four presentation surfaces from one canonical dataset:
   `python-audit-action` → SBOM → grype, all behind `harden-runner-block-action`,
   SHA-pinned) and `build-test-release.yaml` (tag → PyPI trusted publishing).
   `hatch-vcs` dynamic version; `uv.lock` committed.
-- **Action runtime hybrid:** `action.yaml` **auto-detects** run source —
-  `local` when `github.event_name == 'pull_request'` **or** `use_local_source
-  == true` (installs `"${GITHUB_ACTION_PATH}"` so PRs and manual test runs
-  exercise unreleased code), otherwise `pypi`
+- **Action runs its own source:** by default `action.yaml` builds and
+  installs the tree the runner fetched for the ref the caller pinned
+  (`github.action_path`), with its dependencies and the `hatchling` /
+  `hatch-vcs` build backend from `uv.lock` (the `build` dependency group,
+  built without isolation). The ref a caller pins is the code that runs, and
+  a release needs no follow-up bump. The runner's copy of an action has no
+  git metadata, so the version comes from the pinned ref: a release tag gives
+  its version, a commit SHA `0.0.0+g<12 hex>`, anything else `0.0.0+dev`.
+  An explicit `tool_version` input runs that published release instead
   (installs `github-security-report==<version>`). Either way the tool goes
   into an action-owned virtual environment built from a uv-managed Python
   that uv installs under an empty environment, and starts through that
@@ -471,23 +476,18 @@ Four presentation surfaces from one canonical dataset:
   The action trusts the caller's `PATH`: the runner resolves `bash` on it
   for every `shell: bash` step and setup-uv runs helpers such as `tar` from
   it, so no composite action can defend against a checkout directory there.
-  For the `pypi` path an explicit `tool_version` input wins; when it is empty
-  (the default) the version is read from the Dependabot-managed pin in
-  `.github/runtime-pin/requirements.txt`, so bumps arrive as cooldown-gated
-  PRs instead of a hand-edited default that silently drifts each release.
-  Harden-runner egress must allow `pypi.org` / `files.pythonhosted.org` for the
-  `pypi` path, and the GitHub API and GitHub release downloads (uv's managed
-  Python builds) for both.
+  Harden-runner egress must allow `pypi.org` / `files.pythonhosted.org` for
+  either route (the own-source route fetches its locked dependencies there),
+  and the GitHub API and GitHub release downloads (uv's managed Python
+  builds).
 
 ## 15. Dependabot
 
-`.github/dependabot.yml`, three ecosystems (`github-actions`, `uv`, and a
-`pip` entry scoped to `.github/runtime-pin/` that manages the published tool
-version the action installs at runtime):
+`.github/dependabot.yml`, two ecosystems (`github-actions` and `uv`):
 
 - weekly interval, **7-day cooldown**, **15** open-PR limit; `CI(actions)`
   commit prefix for the `github-actions` ecosystem and `CI(deps)` for the
-  `uv` and `pip` ecosystems.
+  `uv` ecosystem.
 - the `github-actions` entry exempts `lfreleng-actions/*` from the cooldown:
   this organisation reviews its own actions and reusable workflows before
   tagging them, so their fixes reach callers without the week's delay.

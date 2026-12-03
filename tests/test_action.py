@@ -111,9 +111,11 @@ def test_every_uv_call_names_the_trusted_interpreter() -> None:
 def test_tool_runs_isolated_from_the_trusted_environment() -> None:
     script = _step("run")["run"]
     assert "uvx" not in script
-    # The caller's PYTHONPATH, PYTHONHOME and active environment are dropped
-    # before uv starts any Python, the local-source build backend included.
+    # The caller's PYTHONPATH, PYTHONHOME, active environment and version
+    # settings are dropped before uv starts any Python, the own-source build
+    # backend included.
     assert "PYTHON*|__PYVENV_LAUNCHER__|VIRTUAL_ENV|CONDA_*|UV_PYTHON*|" in script
+    assert "SETUPTOOLS_SCM_*|VCS_VERSIONING_*)" in script
     assert 'unset "$name"' in script
     assert (
         '"$VENV/bin/python" -I "$VENV/bin/github-security-report" "${args[@]}"'
@@ -190,7 +192,6 @@ def _pretend_version(calls: list[dict[str, Any]]) -> str | None:
     return versions.pop()
 
 
-@pytest.mark.xfail(strict=True, reason="own-source route not yet implemented")
 def test_default_route_syncs_the_action_source_from_the_lock(tmp_path: Path) -> None:
     result, calls = _run_step(tmp_path)
     assert result.returncode == 0, result.stderr
@@ -212,7 +213,6 @@ def test_default_route_syncs_the_action_source_from_the_lock(tmp_path: Path) -> 
     )
 
 
-@pytest.mark.xfail(strict=True, reason="own-source route not yet implemented")
 def test_default_route_needs_no_pinned_release(tmp_path: Path) -> None:
     script = _step("run")["run"]
     assert ".github/" not in script
@@ -221,7 +221,6 @@ def test_default_route_needs_no_pinned_release(tmp_path: Path) -> None:
     assert not any("github-security-report==" in a for c in calls for a in c["args"])
 
 
-@pytest.mark.xfail(strict=True, reason="own-source route not yet implemented")
 @pytest.mark.parametrize(
     ("ref", "expected"),
     [
@@ -239,7 +238,6 @@ def test_own_source_version_names_the_pinned_ref(
     assert _pretend_version(calls) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="own-source route not yet implemented")
 def test_inherited_version_settings_do_not_survive(tmp_path: Path) -> None:
     result, calls = _run_step(
         tmp_path,
@@ -252,18 +250,7 @@ def test_inherited_version_settings_do_not_survive(tmp_path: Path) -> None:
     assert {c["env"]["SETUPTOOLS_SCM_PRETEND_METADATA"] for c in calls} == {None}
 
 
-@pytest.mark.parametrize(
-    "event",
-    [
-        "schedule",
-        pytest.param(
-            "pull_request",
-            marks=pytest.mark.xfail(
-                strict=True, reason="pull_request still runs the source"
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("event", ["schedule", "pull_request"])
 def test_tool_version_installs_the_published_release(
     tmp_path: Path, event: str
 ) -> None:
