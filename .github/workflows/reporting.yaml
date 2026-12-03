@@ -19,11 +19,6 @@ on:
         required: false
         type: boolean
         default: false
-      use_local_source:
-        description: "Run the tool from this checkout instead of PyPI (for testing unreleased code)"
-        required: false
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -152,14 +147,13 @@ jobs:
           # Repositories per GraphQL prefetch query. Unset leaves the tool's
           # default (10); a repository or organisation variable adjusts it
           # from settings, without a workflow edit or a release. Passed only
-          # when set, so a pinned release predating the flag is unaffected
-          # until the variable exists.
+          # when set, so the tool's default applies until the variable
+          # exists.
           graph_batch: "${{ vars.GSR_GRAPH_BATCH }}"
           # Concurrent GitHub API requests per organisation. Unset leaves the
           # tool's default (9); passed only when set, like graph_batch.
           concurrency: "${{ vars.GSR_CONCURRENCY }}"
           force_notify: "${{ inputs.force_notify || 'false' }}"
-          use_local_source: "${{ inputs.use_local_source || 'false' }}"
 
       # Saved whatever the report step's outcome: the store is written in
       # transactions, so a run that aborted part-way still leaves it

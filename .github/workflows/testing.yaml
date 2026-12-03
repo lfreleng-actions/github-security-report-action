@@ -75,7 +75,6 @@ jobs:
           scope: "repo"
           token: "${{ github.token }}"
           fail_threshold: "none"  # informational; do not fail the test build
-          use_local_source: "true"
 
       - name: "Validated local action: ${{ github.repository }}"
         shell: bash
@@ -213,7 +212,6 @@ jobs:
           repo: "${{ github.repository }}"
           token: "${{ github.token }}"
           fail_threshold: "none"
-          use_local_source: "true"
 
       # Warm: the action's interpreter is already installed.
       - name: "Run the action (warm)"
@@ -224,7 +222,6 @@ jobs:
           repo: "${{ github.repository }}"
           token: "${{ github.token }}"
           fail_threshold: "none"
-          use_local_source: "true"
 
       - name: "Verify no bait ran"
         shell: bash

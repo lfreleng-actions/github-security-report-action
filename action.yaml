@@ -89,16 +89,16 @@ inputs:
     # most obviously name is already terminal-only, so no published surface
     # renders it and report.json omits it too (a category no published surface
     # carries is left out of that file). A non-empty default would also be
-    # passed to whichever published version the runtime pin installs, which
-    # fails with "No such option" on any release predating the flag.
+    # passed to a published release named in tool_version, which fails with
+    # "No such option" on any release predating the flag.
     description: "Category keys to suppress on every output (space- or comma-separated; overrides config)"
     required: false
     default: ""
   graph_batch:
     # Deliberately empty by default, for the same reason as `hide`: a
-    # non-empty default would be passed to whichever published version the
-    # runtime pin installs, and fails with "No such option" on any release
-    # predating the flag. A workflow that wants the size adjustable from
+    # non-empty default would be passed to a published release named in
+    # tool_version, and fails with "No such option" on any release predating
+    # the flag. A workflow that wants the size adjustable from
     # repository settings passes a variable here (e.g. vars.GSR_GRAPH_BATCH);
     # the `vars` context is not available inside a composite action, so the
     # fallback cannot live in this file.
@@ -107,9 +107,9 @@ inputs:
     default: ""
   concurrency:
     # Deliberately empty by default, for the same reason as `graph_batch`: a
-    # non-empty default would be passed to whichever published version the
-    # runtime pin installs, and fails with "No such option" on any release
-    # predating the flag. A workflow that wants it adjustable from repository
+    # non-empty default would be passed to a published release named in
+    # tool_version, and fails with "No such option" on any release predating
+    # the flag. A workflow that wants it adjustable from repository
     # settings passes a variable here (e.g. vars.GSR_CONCURRENCY); the `vars`
     # context is not available inside a composite action, so the fallback
     # cannot live in this file.
@@ -139,13 +139,9 @@ inputs:
     required: false
     default: "false"
   tool_version:
-    description: "Published PyPI version to run; ignored on pull_request or when use_local_source is true (both run from the checked-out source). Empty (the default) uses the Dependabot-managed pin in .github/runtime-pin/requirements.txt"
+    description: "Published PyPI version to run instead of the action's own source"
     required: false
     default: ""
-  use_local_source:
-    description: "Run from this checked-out source instead of the PyPI release (for testing unreleased code from any event)"
-    required: false
-    default: "false"
 
 outputs:
   should_notify:
@@ -272,23 +268,25 @@ runs:
         INPUT_NO_RUN_CACHE: ${{ inputs.no_run_cache }}
         INPUT_NO_PROGRESS: ${{ inputs.no_progress }}
         TOOL_VERSION: ${{ inputs.tool_version }}
-        USE_LOCAL_SOURCE: ${{ inputs.use_local_source }}
-        EVENT_NAME: ${{ github.event_name }}
         ACTION_PATH: ${{ github.action_path }}
+        ACTION_REF: ${{ github.action_ref }}
         UV: ${{ steps.setup-uv.outputs.uv-path }}
         TRUSTED_PYTHON: ${{ steps.python.outputs.path }}
         VENV: ${{ runner.temp }}/github-security-report/venv
       run: |
         # Run github-security-report
         # Drop the caller's Python and interpreter-selection settings, so
-        # neither uv nor any Python it starts (the build backend for a local
-        # source among them) reads a PYTHONPATH, PYTHONHOME or active
-        # environment an earlier step of the caller's job exported.
+        # neither uv nor any Python it starts (the build backend for the
+        # action's own source among them) reads a PYTHONPATH, PYTHONHOME or
+        # active environment an earlier step of the caller's job exported.
+        # The version settings go too, so the version built in is the one
+        # derived below and no caller setting replaces it.
         while IFS= read -r name; do
           case "$name" in
             PYTHON*|__PYVENV_LAUNCHER__|VIRTUAL_ENV|CONDA_*|UV_PYTHON*| \
               UV_INTERNAL__*|UV_SYSTEM_PYTHON|UV_MANAGED_PYTHON| \
-              UV_NO_MANAGED_PYTHON|UV_PROJECT_ENVIRONMENT)
+              UV_NO_MANAGED_PYTHON|UV_PROJECT_ENVIRONMENT| \
+              SETUPTOOLS_SCM_*|VCS_VERSIONING_*)
               unset "$name" ;;
           esac
         done < <(compgen -e)
@@ -327,42 +325,6 @@ runs:
           exit 1
         fi
 
-        # Hybrid runtime: pull requests (or an explicit use_local_source
-        # toggle, for testing) exercise the checked-out source so unreleased
-        # code runs; everything else runs a pinned PyPI release. An explicit
-        # tool_version input wins; otherwise the pin is read from the
-        # Dependabot-managed requirements file so version bumps arrive as
-        # cooldown-gated PRs rather than a hand-edited default.
-        if [ "$EVENT_NAME" = "pull_request" ] || [ "$USE_LOCAL_SOURCE" = "true" ]; then
-          SOURCE="$ACTION_PATH"
-          # The runner's copy of an action has no .git, so hatch-vcs
-          # cannot read a version; supply one rather than fail the build.
-          if ! git -C "$ACTION_PATH" rev-parse --git-dir >/dev/null 2>&1; then
-            export SETUPTOOLS_SCM_PRETEND_VERSION="0.0.0"
-          fi
-        elif [ -n "$TOOL_VERSION" ]; then
-          SOURCE="github-security-report==${TOOL_VERSION}"
-        else
-          PIN_FILE="$ACTION_PATH/.github/runtime-pin/requirements.txt"
-          if [ ! -f "$PIN_FILE" ]; then
-            echo "Error: runtime pin file not found: $PIN_FILE" >&2
-            exit 1
-          fi
-          # First 'github-security-report==' pin token on its own line
-          # (leading whitespace tolerated). sed captures up to the first
-          # whitespace, '#', or ';', so inline comments and attached
-          # environment markers are dropped without corrupting the token;
-          # sed/head always exit 0, so this is pipefail-safe and the
-          # emptiness check below reports a missing pin clearly.
-          SOURCE="$(sed -n \
-            's/^[[:space:]]*\(github-security-report==[^[:space:]#;]*\).*/\1/p' \
-            "$PIN_FILE" | head -n1)"
-          if [ -z "$SOURCE" ]; then
-            echo "Error: no github-security-report pin found in $PIN_FILE" >&2
-            exit 1
-          fi
-        fi
-
         args=(report --scope "$INPUT_SCOPE" --no-color)
         [ -n "$INPUT_TOKEN_ENV" ] && args+=(--token-env "$INPUT_TOKEN_ENV")
         [ -n "$INPUT_CONFIG" ] && args+=(--config-data "$INPUT_CONFIG")
@@ -398,8 +360,41 @@ runs:
         # Install the tool into an action-owned environment built from the
         # trusted interpreter, then start it through that interpreter with
         # -I, so neither PATH nor the caller's workspace supplies any code.
-        "$UV" venv --no-config --no-project --quiet --clear \
-          --python "$TRUSTED_PYTHON" "$VENV"
-        "$UV" pip install --no-config --python "$VENV/bin/python" \
-          "$SOURCE"
+        # By default that is the action's own source, the tree the runner
+        # fetched for the ref the caller pinned; tool_version runs a
+        # published release instead.
+        if [ -n "$TOOL_VERSION" ]; then
+          "$UV" venv --no-config --no-project --quiet --clear \
+            --python "$TRUSTED_PYTHON" "$VENV"
+          "$UV" pip install --no-config --python "$VENV/bin/python" \
+            "github-security-report==${TOOL_VERSION}"
+        else
+          # hatch-vcs takes the version from git, which the runner's copy of
+          # an action lacks. Name what runs instead: a release tag gives its
+          # version, a commit its abbreviated SHA.
+          version=""
+          for ref in "$ACTION_REF" \
+            "$(git -C "$ACTION_PATH" rev-parse HEAD 2>/dev/null || true)"
+          do
+            if [[ "$ref" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              version="${BASH_REMATCH[1]}"
+              break
+            elif [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+              version="0.0.0+g${ref:0:12}"
+              break
+            fi
+          done
+          export SETUPTOOLS_SCM_PRETEND_VERSION="${version:-0.0.0+dev}"
+          export UV_PROJECT_ENVIRONMENT="$VENV"
+          # Dependencies and the build backend from uv.lock first, then the
+          # project alone, built without isolation against that locked
+          # backend.
+          "$UV" sync --project "$ACTION_PATH" --no-config \
+            --python "$TRUSTED_PYTHON" --locked --no-dev --group build \
+            --no-editable --quiet --no-install-project
+          "$UV" sync --project "$ACTION_PATH" --no-config \
+            --python "$TRUSTED_PYTHON" --locked --no-dev --group build \
+            --no-editable --quiet \
+            --no-build-isolation-package github-security-report
+        fi
         "$VENV/bin/python" -I "$VENV/bin/github-security-report" "${args[@]}"

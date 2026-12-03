@@ -453,10 +453,11 @@ above the threshold, and each unreadable signal with the reason it could not
 be read.
 
 > The flag and input are recent additions. The action passes the flag only
-> when the input is `"true"`, so leaving it off cannot break a run; but outside
-> pull requests the action runs the pinned release, and a release predating the
-> flag rejects it with `No such option`. Turn the input on only once the pinned
-> release supports it, or set `tool_version` to one that does.
+> when the input is `"true"`, so leaving it off cannot break a run. By default
+> the action runs its own source, which supports the flag; but a release named
+> in `tool_version` that predates the flag rejects it with `No such option`.
+> With `tool_version` set, turn the input on only once that release supports
+> it.
 
 Repo mode reads no issues, pull requests or organisation membership, so it
 needs no permission for them.
@@ -1713,7 +1714,7 @@ queues out of shared artifacts — `pull_requests_assigned` and
 `github_issues_assigned` already default to the terminal only, so Pages,
 Markdown and Slack never render them, and `report.json` omits them for the same
 reason (see below). Leaving the input empty also keeps the
-Action compatible with whichever published version the runtime pin installs: a
+Action compatible with a published release named in `tool_version`: a
 non-empty default would be passed to releases predating the flag, which reject
 it outright.
 
@@ -2285,8 +2286,7 @@ github-security-report config keys report.categories.code_quality
 | `refresh_runs` | No | `false` | Re-read every repository's workflow runs for the longest window, ignoring what the run store already holds |
 | `no_run_cache` | No | `false` | Keep the workflow-run store in memory for this run instead of on disk, so every window is re-read from GitHub and nothing is left behind |
 | `no_progress` | No | `false` | Do not show the live progress line while collecting. The action runs under `CI`, where the line is already off; set this when running the CLI from the action's source on a terminal (see [Progress and run summary](#progress-and-run-summary)) |
-| `tool_version` | No | `""` | Published PyPI version to install. Empty (the default) uses the Dependabot-managed pin in `.github/runtime-pin/requirements.txt`; set a specific version to override. Ignored on pull requests or when `use_local_source` is `true` (both run from source) |
-| `use_local_source` | No | `false` | Run from the checked-out source instead of PyPI (for testing unreleased code from any event) |
+| `tool_version` | No | `""` | Published PyPI version to run instead of the action's own source. Empty (the default) builds and runs the action's own tree, the ref the caller pinned, from `uv.lock` |
 
 <!-- markdownlint-enable MD013 -->
 
