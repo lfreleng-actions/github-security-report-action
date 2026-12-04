@@ -213,7 +213,6 @@ def test_default_route_syncs_the_action_source_from_the_lock(tmp_path: Path) -> 
     )
 
 
-@pytest.mark.xfail(strict=True, reason="action reuses a cached project wheel")
 def test_default_route_rebuilds_the_action_package(tmp_path: Path) -> None:
     result, calls = _run_step(tmp_path)
     assert result.returncode == 0, result.stderr

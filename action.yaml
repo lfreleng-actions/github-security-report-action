@@ -388,13 +388,16 @@ runs:
           export UV_PROJECT_ENVIRONMENT="$VENV"
           # Dependencies and the build backend from uv.lock first, then the
           # project alone, built without isolation against that locked
-          # backend.
+          # backend. uv's cache key for a local project leaves out its
+          # source and the pretend version, so rebuild it rather than
+          # reuse a wheel cached from an earlier revision.
           "$UV" sync --project "$ACTION_PATH" --no-config \
             --python "$TRUSTED_PYTHON" --locked --no-dev --group build \
             --no-editable --quiet --no-install-project
           "$UV" sync --project "$ACTION_PATH" --no-config \
             --python "$TRUSTED_PYTHON" --locked --no-dev --group build \
             --no-editable --quiet \
-            --no-build-isolation-package github-security-report
+            --no-build-isolation-package github-security-report \
+            --reinstall-package github-security-report
         fi
         "$VENV/bin/python" -I "$VENV/bin/github-security-report" "${args[@]}"

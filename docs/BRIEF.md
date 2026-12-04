@@ -463,8 +463,11 @@ Four presentation surfaces from one canonical dataset:
   installs the tree the runner fetched for the ref the caller pinned
   (`github.action_path`), with its dependencies and the `hatchling` /
   `hatch-vcs` build backend from `uv.lock` (the `build` dependency group,
-  built without isolation). The ref a caller pins is the code that runs, and
-  a release needs no follow-up bump. The runner's copy of an action has no
+  built without isolation). The project itself is rebuilt on every run: uv's
+  cache key for a local project leaves out its source and the pretend
+  version, so where the cache outlives a job (a self-hosted runner) a reused
+  wheel would run an earlier revision. The ref a caller pins is the code
+  that runs, and a release needs no follow-up bump. The runner's copy of an action has no
   git metadata, so the version comes from the pinned ref: a release tag gives
   its version, a commit SHA `0.0.0+g<12 hex>`, anything else `0.0.0+dev`.
   An explicit `tool_version` input runs that published release instead
