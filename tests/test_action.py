@@ -213,6 +213,14 @@ def test_default_route_syncs_the_action_source_from_the_lock(tmp_path: Path) -> 
     )
 
 
+def test_default_route_rebuilds_the_action_package(tmp_path: Path) -> None:
+    result, calls = _run_step(tmp_path)
+    assert result.returncode == 0, result.stderr
+    first, second = (c["args"] for c in calls)
+    assert "--reinstall-package" not in first
+    assert second[second.index("--reinstall-package") + 1] == "github-security-report"
+
+
 def test_default_route_needs_no_pinned_release(tmp_path: Path) -> None:
     script = _step("run")["run"]
     assert ".github/" not in script
