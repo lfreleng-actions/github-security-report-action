@@ -13,7 +13,9 @@ status itself is the signal, e.g. 404 = feature disabled).
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
+from urllib.parse import quote
 
 from github_security_report.authors import (
     MembershipGap,
@@ -24,7 +26,8 @@ from github_security_report.authors import (
 from github_security_report.client.alerts import AlertReads
 from github_security_report.client.batch_errors import _alias_errors, _batch_response
 from github_security_report.client.bodies import MALFORMED_STATUS, _read_body
-from github_security_report.client.parsers import _parse_repo_node
+from github_security_report.client.errors import AuthError, NetworkError, RateLimitError
+from github_security_report.client.parsers import _parse_iso, _parse_repo_node
 from github_security_report.client.queries import (
     _ORG_MEMBERS_QUERY,
     _REPO_GRAPH_FRAGMENT,
@@ -140,6 +143,64 @@ class OrgReadClient(AlertReads):
             if detail is not None:
                 details.append(detail)
         return 200, details
+
+    # ------------------------------------------------------------------ #
+    # Organisation publisher workflows (gating evidence)
+    # ------------------------------------------------------------------ #
+    async def publisher_recent_success(
+        self, org: str, repo: str, workflow_file: str, since: dt.datetime
+    ) -> bool:
+        """Whether ``workflow_file`` in ``org/repo`` succeeded on or after ``since``.
+
+        Reads the workflow's newest successful run created at or after
+        ``since``, to the second in UTC. True only for a 200 whose body is an
+        object holding a ``workflow_runs`` list whose first run carries a
+        ``created_at`` with a UTC offset and no earlier than ``since``, so a
+        server that applied the filter by date alone cannot admit an older
+        run. Any other status, a malformed body, a timestamp without an offset
+        or a transport failure is no evidence, never an error,
+        so gating falls through to its next layer. Rejected credentials and a
+        spent rate limit still abort, because every later read would fail the
+        same way.
+        """
+        # Encoded as one path segment: a file name may hold " ", "?" or "#".
+        name = quote(workflow_file, safe="")
+        try:
+            resp = await self._request(
+                "GET",
+                f"{self._api_url}/repos/{org}/{repo}/actions/workflows/{name}/runs",
+                params={
+                    "status": "success",
+                    "per_page": 1,
+                    "created": f">={since.astimezone(dt.UTC):%Y-%m-%dT%H:%M:%SZ}",
+                },
+                quiet=True,
+            )
+        except (AuthError, RateLimitError):
+            raise
+        except NetworkError as exc:
+            log.debug(
+                "publisher %s/%s/%s unreachable (%s); no evidence",
+                org,
+                repo,
+                workflow_file,
+                exc,
+            )
+            return False
+        if resp.status_code != 200:
+            await resp.aclose()  # unread body would leak a pooled connection
+            return False
+        body = await _read_body(resp, dict, quiet=True)
+        if body is None:
+            return False
+        runs = body.get("workflow_runs")
+        if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
+            return False
+        created = _parse_iso(runs[0].get("created_at"))
+        # A timestamp without an offset cannot be compared with the aware cutoff.
+        if created is None or created.utcoffset() is None:
+            return False
+        return created >= since
 
     # ------------------------------------------------------------------ #
     # Organisation membership (who counts as an insider)

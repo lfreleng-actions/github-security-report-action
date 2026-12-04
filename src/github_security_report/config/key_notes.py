@@ -101,6 +101,9 @@ _NOTES: dict[str, KeyNote] = {
     "report.ruleset_workflows": KeyNote(
         "Signal -> required-workflow path keyword that counts as enabled."
     ),
+    "report.publisher_workflows": KeyNote(
+        "Signal -> repo:workflow file whose recent successful run counts as support."
+    ),
     "report.issue_labels": KeyNote(
         "Issues table columns and the labels each counts (replaces the default)."
     ),

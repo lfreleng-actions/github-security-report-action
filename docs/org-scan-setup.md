@@ -24,17 +24,48 @@ extra workflows.
 ## How the report detects organisation support (feature gating)
 
 Before gathering telemetry for a workflow-driven signal, the tool performs a
-cheap, layered support check:
+cheap, layered support check. The layers run in this order, and the first
+that finds evidence decides:
 
 1. **Alert evidence** — the org-wide code-scanning sweep (already fetched)
    contains at least one alert from the tool.
 2. **Ruleset evidence** — an active organisation repository ruleset requires
    a workflow whose path matches the signal's keyword (see
    `report.ruleset_workflows`; defaults: `zizmor`, `aislop`).
-3. **Sampled analyses** — the code-scanning analyses of a small sample of
+3. **Publisher run** — the organisation workflow that publishes the
+   signal's SARIF has a successful run in the last seven days. One request
+   per signal reads it from `report.publisher_workflows`. A clean scan
+   uploads an analysis but no alert, so this layer finds support that does
+   not depend on which repositories the sample below happens to pick.
+   Scorecard runs per repository and has no publisher.
+4. **Sampled analyses** — the code-scanning analyses of a small sample of
    repositories are probed for the tool. For Scorecard, the external
    [scorecard.dev](https://scorecard.dev/) API is also sampled, since
    publish-enabled workflows surface scores there.
+
+`report.publisher_workflows` maps each signal to its publisher, written
+`"<repository>:<workflow file name>"` in the organisation being reported.
+The defaults name the reference publishers in the organisation's `.github`
+repository:
+
+```json
+{
+  "report": {
+    "publisher_workflows": {
+      "zizmor": ".github:zizmor-sarif-publish.yaml",
+      "aislop": ".github:aislop-sarif-publish.yaml",
+      "fuzz": ".github:fuzz-sarif-publish.yaml"
+    }
+  }
+}
+```
+
+A configured mapping merges into the default, so you need to list only the
+signals whose publisher lives elsewhere; an empty string turns a signal's
+entry off. The repository name takes letters, digits, `_`, `.` and `-`, and
+the file name must end `.yml` or `.yaml` with no `/`. A token that cannot
+read the publisher repository's Actions runs finds no evidence here, and
+the signal falls through to the sample.
 
 When no evidence is found at any layer, the signal is **skipped** for that
 organisation: its report section shows a single line —
@@ -169,7 +200,8 @@ none of the languages in `report.fuzz_languages` (default `["Python", "Go"]`,
 matched against GitHub Linguist names) counts as not applicable instead.
 Drop a repository that is not worth a harness with
 `report.categories.fuzz.exclude`. No ruleset requires a fuzz workflow, so
-gating finds fuzz support from its alerts and sampled analyses only. See
+gating finds fuzz support from its alerts, a recent successful run of the
+publisher (`report.publisher_workflows.fuzz`) and sampled analyses. See
 [ADR-0009](adr/0009-fuzzing.md).
 
 ## OpenSSF Scorecard: per-repository reusable workflow

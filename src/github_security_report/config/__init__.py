@@ -34,6 +34,7 @@ from github_security_report.config.loader import (
 )
 from github_security_report.config.models import (
     DEFAULT_ISSUE_LABELS,
+    DEFAULT_PUBLISHER_WORKFLOWS,
     DEFAULT_RULESET_WORKFLOWS,
     CategoryToggle,
     Config,
@@ -54,6 +55,7 @@ from github_security_report.config.schema import (
     _TOKEN_PREFIXES,
     CONCURRENCY_MAX,
     CONFIG_SCHEMA,
+    PUBLISHER_SIGNALS,
     REPORT_OUTPUTS,
     RUN_WINDOW_SURFACES,
     SEVERITY_NAMES,
@@ -74,8 +76,10 @@ __all__ = [
     "DEFAULT_CONFIG_FILE",
     "DEFAULT_ISSUE_LABELS",
     "DEFAULT_PRIORITY",
+    "DEFAULT_PUBLISHER_WORKFLOWS",
     "DEFAULT_RULESET_WORKFLOWS",
     "DEFAULT_RUN_WINDOWS",
+    "PUBLISHER_SIGNALS",
     "REPORT_OUTPUTS",
     "RUN_WINDOW_SURFACES",
     "SEVERITY_NAMES",

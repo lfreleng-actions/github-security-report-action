@@ -53,6 +53,16 @@ class SlackConfig:
 # keyword is treated as having that tool enabled (see :mod:`rulesets`).
 DEFAULT_RULESET_WORKFLOWS = {"zizmor": "zizmor", "aislop": "aislop"}
 
+# Default mapping of signal value -> the organisation workflow that publishes
+# its SARIF, written "<repository>:<workflow file name>" in the organisation
+# being reported. A recent successful run of it counts as organisation support
+# for gating (see :mod:`gating`); an empty string turns a signal's entry off.
+DEFAULT_PUBLISHER_WORKFLOWS = {
+    "zizmor": ".github:zizmor-sarif-publish.yaml",
+    "aislop": ".github:aislop-sarif-publish.yaml",
+    "fuzz": ".github:fuzz-sarif-publish.yaml",
+}
+
 # Default column -> issue-label mapping for the GitHub Issues table. Each key
 # becomes a column, in this order; an open issue counts towards the first column
 # whose labels it carries (matched case-insensitively against the whole label
@@ -271,6 +281,12 @@ class ReportConfig:
     # MappingProxyType prevents in-place mutation of a shared config).
     ruleset_workflows: Mapping[str, str] = field(
         default_factory=lambda: MappingProxyType(dict(DEFAULT_RULESET_WORKFLOWS))
+    )
+    # Signal -> "<repository>:<workflow file>" publisher whose recent
+    # successful run counts as organisation support. Merges into the default
+    # like ``ruleset_workflows``; an empty string turns an entry off.
+    publisher_workflows: Mapping[str, str] = field(
+        default_factory=lambda: MappingProxyType(dict(DEFAULT_PUBLISHER_WORKFLOWS))
     )
     # Column -> issue labels for the GitHub Issues table. Unlike
     # ``ruleset_workflows`` a configured value *replaces* the default rather

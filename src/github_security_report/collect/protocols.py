@@ -66,6 +66,12 @@ class ClientProtocol(Protocol):
         """Whether ``tool`` has uploaded code-scanning analyses to the repo."""
         raise NotImplementedError
 
+    async def publisher_recent_success(
+        self, org: str, repo: str, workflow_file: str, since: dt.datetime
+    ) -> bool:
+        """Whether an org publisher workflow succeeded on or after ``since``."""
+        raise NotImplementedError
+
     async def secret_scanning_status(self, org: str, repo: str) -> int:
         """Return the secret-scanning read status for a repository."""
         raise NotImplementedError
