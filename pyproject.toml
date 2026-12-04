@@ -67,7 +67,7 @@ dev = [
   "mypy==2.4.1",
   "ruff==0.17.6",
   "types-jsonschema==4.26.0.20261006",
-  "types-PyYAML==6.0.12.20250915",
+  "types-pyyaml==6.0.12.20250915",
 ]
 
 [project.scripts]
@@ -99,7 +99,7 @@ dev = [
   "mypy==2.4.1",
   "ruff==0.17.6",
   "types-jsonschema==4.26.0.20261006",
-  "types-PyYAML==6.0.12.20250915",
+  "types-pyyaml==6.0.12.20250915",
 ]
 # The build backend, mirroring [build-system] requires (keep the two in
 # step; tests/test_build_lock.py checks). uv does not lock build-system
