@@ -395,6 +395,71 @@ class TestBuildConfig:
         assert workflows["zizmor"] == "zizmor"
         assert workflows["aislop"] == "aislop"
 
+    def test_default_publisher_workflows(self) -> None:
+        workflows = config.build_config(MINIMAL).report.publisher_workflows
+        assert dict(workflows) == {
+            "zizmor": ".github:zizmor-sarif-publish.yaml",
+            "aislop": ".github:aislop-sarif-publish.yaml",
+            "fuzz": ".github:fuzz-sarif-publish.yaml",
+        }
+
+    def test_publisher_workflows_merge_and_empty_turns_off(self) -> None:
+        workflows = config.build_config(
+            {
+                "report": {
+                    "publisher_workflows": {
+                        "fuzz": "security:fuzz.yml",
+                        "aislop": "",
+                    }
+                },
+                "organizations": [{"name": "o"}],
+            }
+        ).report.publisher_workflows
+        assert workflows["fuzz"] == "security:fuzz.yml"
+        assert workflows["aislop"] == ""
+        assert workflows["zizmor"] == ".github:zizmor-sarif-publish.yaml"
+
+    @pytest.mark.parametrize(
+        "value", [".github:fuzz nightly.yaml", ".github:fuzz#nightly.yml"]
+    )
+    def test_accepts_publisher_file_names_needing_encoding(self, value: str) -> None:
+        workflows = config.build_config(
+            {
+                "report": {"publisher_workflows": {"fuzz": value}},
+                "organizations": [{"name": "o"}],
+            }
+        ).report.publisher_workflows
+        assert workflows["fuzz"] == value
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "fuzz-sarif-publish.yaml",
+            ".github:workflows/fuzz.yaml",
+            ".github:fuzz.json",
+            ".github:fuzz:extra.yaml",
+            "my repo:fuzz.yaml",
+            ".github:fuzz\n.yaml",
+        ],
+    )
+    def test_rejects_malformed_publisher_workflows(self, value: str) -> None:
+        with pytest.raises(ConfigError, match=r"report\.publisher_workflows\.fuzz"):
+            config.build_config(
+                {
+                    "report": {"publisher_workflows": {"fuzz": value}},
+                    "organizations": [{"name": "o"}],
+                }
+            )
+
+    def test_rejects_publisher_workflows_for_scorecard(self) -> None:
+        with pytest.raises(ConfigError, match="publisher_workflows"):
+            config.build_config(
+                {
+                    "report": {"publisher_workflows": {"scorecard": ".github:s.yaml"}},
+                    "organizations": [{"name": "o"}],
+                }
+            )
+
     def test_issue_labels_replace_rather_than_merge(self) -> None:
         # The mapping defines the Issues table's column set, so a configured one
         # must not leave behind default columns the operator dropped.

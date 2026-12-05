@@ -47,6 +47,17 @@ API = "https://api.github.com"
 SCORECARD = "https://api.securityscorecards.dev"
 
 
+def _mock_publisher_runs() -> None:
+    """Register the gating read of the organisation's publisher workflows.
+
+    404 (no such workflow) is no evidence, so these tests gate as before on
+    alerts, rulesets and the sample.
+    """
+    respx.get(url__startswith=f"{API}/repos/o/.github/actions/workflows/").mock(
+        return_value=httpx.Response(404)
+    )
+
+
 def _mock_pattern_inventory() -> None:
     """Register the best-effort secret-scanning pattern inventory read.
 
@@ -161,6 +172,7 @@ def test_org_mode_writes_pages(tmp_path: Path) -> None:
             return_value=httpx.Response(200, json=[])
         )
     _mock_pattern_inventory()
+    _mock_publisher_runs()
     respx.get(url__startswith=f"{API}/orgs/o/rulesets").mock(
         return_value=httpx.Response(200, json=[])
     )
@@ -268,6 +280,7 @@ def _mock_org_o_r() -> None:
             return_value=httpx.Response(200, json=[])
         )
     _mock_pattern_inventory()
+    _mock_publisher_runs()
     respx.get(url__startswith=f"{API}/orgs/o/rulesets").mock(
         return_value=httpx.Response(200, json=[])
     )
@@ -1196,6 +1209,7 @@ def test_org_mode_top_n_from_config(tmp_path: Path) -> None:
             return_value=httpx.Response(200, json=[])
         )
     _mock_pattern_inventory()
+    _mock_publisher_runs()
     respx.get(url__startswith=f"{API}/orgs/o/rulesets").mock(
         return_value=httpx.Response(200, json=[])
     )
@@ -1272,6 +1286,7 @@ def _mock_offender_org() -> None:
             return_value=httpx.Response(200, json=[])
         )
     _mock_pattern_inventory()
+    _mock_publisher_runs()
     respx.get(url__startswith=f"{API}/orgs/o/rulesets").mock(
         return_value=httpx.Response(200, json=[])
     )

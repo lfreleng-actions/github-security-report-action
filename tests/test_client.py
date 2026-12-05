@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import logging
 import socket
@@ -382,6 +383,119 @@ async def test_code_scanning_page_is_read_once_per_repository(
     )
     assert (present, status, tools, again) == (True, 200, {"zizmor"}, False)
     assert route.call_count == 1
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        (
+            httpx.Response(
+                200, json={"workflow_runs": [{"created_at": "2026-11-27T12:00:00Z"}]}
+            ),
+            True,
+        ),
+        (
+            httpx.Response(
+                200, json={"workflow_runs": [{"created_at": "2026-11-27T11:59:59Z"}]}
+            ),
+            False,
+        ),
+        (
+            httpx.Response(
+                200, json={"workflow_runs": [{"created_at": "2026-12-01T00:00:00"}]}
+            ),
+            False,
+        ),
+        (httpx.Response(200, json={"total_count": 1, "workflow_runs": [{}]}), False),
+        (httpx.Response(200, json={"total_count": 0, "workflow_runs": []}), False),
+        (httpx.Response(404, json={"message": "Not Found"}), False),
+        (httpx.Response(200, json=[{"id": 1}]), False),
+        (httpx.Response(200, json={"workflow_runs": {"id": 1}}), False),
+        (httpx.Response(200, content=b"<html>proxy</html>"), False),
+    ],
+    ids=[
+        "run",
+        "same-day-before-cutoff",
+        "naive-created-at",
+        "no-created-at",
+        "empty",
+        "404",
+        "list-body",
+        "runs-not-list",
+        "not-json",
+    ],
+)
+@respx.mock
+async def test_publisher_recent_success(
+    client: GitHubClient, response: httpx.Response, expected: bool
+) -> None:
+    route = respx.get(
+        f"{API}/repos/o/.github/actions/workflows/fuzz-sarif-publish.yaml/runs"
+    ).mock(return_value=response)
+    since = dt.datetime(2026, 11, 27, 12, tzinfo=dt.UTC)
+    found = await client.publisher_recent_success(
+        "o", ".github", "fuzz-sarif-publish.yaml", since
+    )
+    assert found is expected
+    params = route.calls.last.request.url.params
+    assert params["status"] == "success"
+    assert params["per_page"] == "1"
+    assert params["created"] == ">=2026-11-27T12:00:00Z"
+
+
+@respx.mock
+async def test_publisher_file_name_is_one_encoded_segment(
+    client: GitHubClient,
+) -> None:
+    route = respx.get(
+        f"{API}/repos/o/.github/actions/workflows/fuzz%20nightly%23a%3Fb.yaml/runs"
+    ).mock(
+        return_value=httpx.Response(
+            200, json={"workflow_runs": [{"created_at": "2026-12-01T00:00:00Z"}]}
+        )
+    )
+    since = dt.datetime(2026, 11, 27, 12, tzinfo=dt.UTC)
+    found = await client.publisher_recent_success(
+        "o", ".github", "fuzz nightly#a?b.yaml", since
+    )
+    assert found is True
+    assert route.called
+
+
+@respx.mock
+async def test_publisher_unreachable_is_no_evidence(
+    client: GitHubClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # ``_request`` raises NetworkError once its retries are spent; a probe
+    # that only adds evidence must not abort the organisation report.
+    async def _no_sleep(delay: float) -> None:
+        return None
+
+    monkeypatch.setattr(
+        "github_security_report.client.transport.asyncio.sleep", _no_sleep
+    )
+    respx.get(
+        f"{API}/repos/o/.github/actions/workflows/fuzz-sarif-publish.yaml/runs"
+    ).mock(side_effect=httpx.ConnectError("boom"))
+    since = dt.datetime(2026, 11, 27, 12, tzinfo=dt.UTC)
+    found = await client.publisher_recent_success(
+        "o", ".github", "fuzz-sarif-publish.yaml", since
+    )
+    assert found is False
+
+
+@respx.mock
+async def test_publisher_rejected_credentials_still_abort(
+    client: GitHubClient,
+) -> None:
+    respx.get(
+        f"{API}/repos/o/.github/actions/workflows/fuzz-sarif-publish.yaml/runs"
+    ).mock(return_value=httpx.Response(401, json={"message": "Bad credentials"}))
+    since = dt.datetime(2026, 11, 27, 12, tzinfo=dt.UTC)
+    with pytest.raises(AuthError):
+        await client.publisher_recent_success(
+            "o", ".github", "fuzz-sarif-publish.yaml", since
+        )
 
 
 @respx.mock

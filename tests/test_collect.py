@@ -152,6 +152,11 @@ class FakeClient:
     async def code_scanning_tool_present(self, org: str, repo: str, tool: str) -> bool:
         return tool in self.tools.get(repo, set())
 
+    async def publisher_recent_success(
+        self, org: str, repo: str, workflow_file: str, since: dt.datetime
+    ) -> bool:
+        return False
+
     async def secret_scanning_status(self, org: str, repo: str) -> int:
         return 200
 

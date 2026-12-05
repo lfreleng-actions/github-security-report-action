@@ -170,8 +170,9 @@ async def _gate_signals(
 ) -> frozenset[SignalType]:
     """Decide, from evidence already in hand, which signals to skip entirely.
 
-    Uses a bounded sample of analyses probes on top of the free evidence to
-    settle which workflow-driven signals this organisation supports at all.
+    Uses a publisher-run read per signal and a bounded sample of analyses
+    probes on top of the free evidence to settle which workflow-driven
+    signals this organisation supports at all.
     Unsupported signals are skipped -- not probed per repo, not classified --
     and their sections render a single skip line pointing at the setup guide
     instead of nagging every repository.
@@ -185,6 +186,7 @@ async def _gate_signals(
         workflow_rulesets=sweeps.workflow_rulesets,
         code_scanning_alerts=sweeps.code_scanning_alerts,
         ruleset_workflows=report_cfg.ruleset_workflows,
+        publisher_workflows=report_cfg.publisher_workflows,
     )
     return frozenset(signal for signal, gate in gates.items() if not gate.supported)
 

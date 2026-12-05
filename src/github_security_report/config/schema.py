@@ -34,6 +34,11 @@ SEVERITY_NAMES = ("informational", "low", "medium", "high", "critical")
 # typo cannot ask GitHub for parallelism it will refuse.
 CONCURRENCY_MAX = 32
 
+# The gated signals an organisation publisher workflow can feed, the keys
+# ``report.publisher_workflows`` accepts. Scorecard runs per repository, so no
+# central publisher speaks for it.
+PUBLISHER_SIGNALS = ("zizmor", "aislop", "fuzz")
+
 WEEKDAYS = (
     "monday",
     "tuesday",
@@ -259,6 +264,16 @@ CONFIG_SCHEMA: dict = {
                 "excluded_tests_names": {"type": "boolean"},
                 "ruleset_workflows": {
                     "type": "object",
+                    "additionalProperties": {"type": "string"},
+                },
+                # Signal -> "<repository>:<workflow file>" of the organisation
+                # workflow publishing its SARIF; a recent successful run counts
+                # as support when gating. Merged into the default; an empty
+                # string turns an entry off. The loader checks the value's
+                # form, which JSON Schema cannot report usefully.
+                "publisher_workflows": {
+                    "type": "object",
+                    "propertyNames": {"enum": list(PUBLISHER_SIGNALS)},
                     "additionalProperties": {"type": "string"},
                 },
                 # Column -> issue labels for the GitHub Issues table. Each key

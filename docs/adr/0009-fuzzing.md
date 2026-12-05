@@ -77,10 +77,16 @@ enabled would bury the repositories that could have a harness and do not.
    settle, and the alert read that depends on them, stand.
 
 4. **Gated like the other workflow-driven signals.** Until an organisation
-   shows an alert from the tool or an analysis on a sampled repository, the
-   section shows the skip line and no repository is probed for it. No
-   ruleset requires a fuzz workflow, so `report.ruleset_workflows` has no
-   `fuzz` keyword.
+   shows an alert from the tool, a successful run of its fuzz publisher in
+   the last seven days, or an analysis on a sampled repository, the section
+   shows the skip line and no repository is probed for it. No ruleset
+   requires a fuzz workflow, so `report.ruleset_workflows` has no `fuzz`
+   keyword. A clean fuzz run uploads an analysis and no alert, so an
+   organisation whose fuzzed repositories are all clean and fall outside
+   the sample would otherwise lose the section by chance; the publisher
+   run, named by `report.publisher_workflows.fuzz` (default
+   `.github:fuzz-sarif-publish.yaml`), is the evidence that does not depend
+   on the sample.
 
 5. **Placement.** A fuzz failure is a concrete defect with a reproducing
    input, so the section sits after CodeQL both in the fixed signal order

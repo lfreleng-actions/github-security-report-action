@@ -11,6 +11,7 @@ with a usable error. Those parsers live here; the top-level loader in
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from types import MappingProxyType
@@ -27,6 +28,12 @@ from github_security_report.issues import RESERVED_COLUMNS
 from github_security_report.matching import Pattern, compile_patterns
 from github_security_report.severity import Severity, from_name
 from github_security_report.summary import ExcludedDisplay, RepoList
+
+# A publisher entry: "<repository>:<workflow file name>". The file name is one
+# path segment ending in .yml or .yaml, as GitHub's workflow-by-file-name
+# endpoints take it; the client percent-encodes it, so a space, "#" or "?" is
+# fine. A control character is refused.
+_PUBLISHER_ENTRY = re.compile(r"[A-Za-z0-9_.-]+:[^/:\x00-\x1f\x7f]+\.ya?ml")
 
 # Characters that would break the surfaces a column header is rendered into:
 # a pipe ends a Markdown table cell, a backtick can close the Slack code fence.
@@ -90,6 +97,29 @@ def _issue_labels_from(data: Mapping[str, list[str]]) -> Mapping[str, tuple[str,
     if problems:
         raise ConfigError(*problems)
     return MappingProxyType({column: tuple(labels) for column, labels in data.items()})
+
+
+def _publisher_workflows_from(
+    data: Mapping[str, str], base: Mapping[str, str]
+) -> Mapping[str, str]:
+    """Validate ``publisher_workflows`` entries and merge them over ``base``.
+
+    Each value is ``""`` (the signal's entry turned off) or
+    ``"<repository>:<workflow file name>"`` with exactly one colon, a
+    repository name of letters, digits, ``_``, ``.`` and ``-``, and a file
+    name ending ``.yml`` or ``.yaml`` that holds no ``/``.
+    """
+    problems = [
+        f"report.publisher_workflows.{signal}: {value!r} is not "
+        '"<repository>:<workflow file name>" (one ":", a repository name of '
+        "letters, digits, '_', '.' and '-', and a file name ending .yml or "
+        ".yaml with no '/')"
+        for signal, value in data.items()
+        if value and not _PUBLISHER_ENTRY.fullmatch(value)
+    ]
+    if problems:
+        raise ConfigError(*problems)
+    return MappingProxyType({**base, **data})
 
 
 def _column_problem(column: str, reserved: Mapping[str, str], seen: set[str]) -> str:
@@ -219,6 +249,15 @@ def _nested_from(
                 result,
                 exclude_tests=patterns_from(
                     data["exclude_tests"], "report.exclude_tests"
+                ),
+            )
+    if "publisher_workflows" in data:
+        # Merge, as ruleset_workflows does, so the defaults survive.
+        with collecting(problems):
+            result = replace(
+                result,
+                publisher_workflows=_publisher_workflows_from(
+                    data["publisher_workflows"], result.publisher_workflows
                 ),
             )
     if "issue_labels" in data:
