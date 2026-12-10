@@ -33,21 +33,7 @@ def test_pattern_and_selection_seeds_replay(seed: bytes) -> None:
     fuzz_patterns.fuzz_one_input(seed)
 
 
-@pytest.mark.parametrize(
-    "seed",
-    [
-        pytest.param(
-            seed,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="Known Markdown backslash escaping defect, fixed next",
-            ),
-        )
-        if seed == b"a\\|b"
-        else seed
-        for seed in fuzz_renderers.SEEDS
-    ],
-)
+@pytest.mark.parametrize("seed", fuzz_renderers.SEEDS)
 def test_renderer_seeds_replay(seed: bytes) -> None:
     fuzz_renderers.fuzz_one_input(seed)
 

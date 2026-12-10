@@ -102,11 +102,11 @@ def fuzz_one_input(data: bytes) -> None:
     check_literal_match(matches(text, safe_patterns))
 
     try:
-        result = parse_repo_selection([text])
+        selection_result = parse_repo_selection([text])
     except RepoSelectionError as error:
         check_selection_result(text, None, error)
     else:
-        check_selection_result(text, result, None)
+        check_selection_result(text, selection_result, None)
 
 
 def main() -> None:

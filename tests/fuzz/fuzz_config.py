@@ -83,11 +83,11 @@ def fuzz_one_input(data: bytes) -> None:
         check_load_result(result, None)
 
     try:
-        result = parse_report_day(raw)
+        day_result = parse_report_day(raw)
     except ConfigError as error:
         check_report_day_result(raw, None, error)
     else:
-        check_report_day_result(raw, result, None)
+        check_report_day_result(raw, day_result, None)
 
 
 def main() -> None:

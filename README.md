@@ -2721,6 +2721,6 @@ uv run ruff check src/ tests/
 ```
 
 The fuzz harnesses exercise config loading, repository selection and pattern
-matching, plus Markdown and Slack text escaping. With Atheris available, run
-one from the repository root with `python tests/fuzz/fuzz_renderers.py`;
-seeds are included automatically when no input file is supplied.
+matching, plus Markdown and Slack text escaping. Run one from the repository
+root with `uv run --with atheris python tests/fuzz/fuzz_renderers.py`; seeds
+are included automatically when no input file is supplied.

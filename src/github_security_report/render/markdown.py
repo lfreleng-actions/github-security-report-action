@@ -50,10 +50,11 @@ def _link(repo: Repo) -> str:
 
 
 # Characters a cell's text must not carry verbatim into a Markdown table: a
-# pipe ends the cell, a newline ends the row, and brackets would close a
-# link label early. Cells hold text from outside this module (a workflow or
-# job name, a release tag), so every one is escaped the same way.
-_CELL_ESCAPES = str.maketrans({"|": "\\|", "[": "\\[", "]": "\\]"})
+# backslash can cancel the escape on a pipe, a pipe ends the cell, a newline
+# ends the row, and brackets would close a link label early. Cells hold text
+# from outside this module (a workflow or job name, a release tag), so every
+# one is escaped the same way.
+_CELL_ESCAPES = str.maketrans({"\\": "\\\\", "|": "\\|", "[": "\\[", "]": "\\]"})
 
 
 def _cell_text(text: str) -> str:
