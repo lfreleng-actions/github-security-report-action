@@ -11,13 +11,6 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from github_security_report.matching import compile_patterns, matches  # noqa: E402
-from github_security_report.scope import (
-    RepoRef,
-    RepoSelectionError,
-    parse_repo_selection,
-)  # noqa: E402
-
 _WHERE = "fuzz exclusion"
 SEEDS = (
     b"repo-name",
@@ -76,6 +69,8 @@ def check_selection_result(
     value: str, result: object, error: BaseException | None
 ) -> None:
     """Check selection validity, ordered de-duplication, and round-trip shape."""
+    from github_security_report.scope import RepoRef, RepoSelectionError
+
     expected = _expected_selection(value)
     if expected is None:
         assert isinstance(error, RepoSelectionError)
@@ -90,6 +85,9 @@ def check_selection_result(
 
 
 def fuzz_one_input(data: bytes) -> None:
+    from github_security_report.matching import compile_patterns, matches
+    from github_security_report.scope import RepoSelectionError, parse_repo_selection
+
     text = _decode(data)
     try:
         result = compile_patterns([text], _WHERE)
@@ -112,6 +110,16 @@ def fuzz_one_input(data: bytes) -> None:
 def main() -> None:
     import atheris
 
+    for function in (
+        _decode,
+        check_compiled_patterns,
+        check_literal_match,
+        _expected_selection,
+        check_selection_result,
+        fuzz_one_input,
+    ):
+        atheris.instrument_func(function)
+
     with TemporaryDirectory(prefix="security-report-pattern-seeds-") as directory:
         corpus = Path(directory)
         for index, seed in enumerate(SEEDS):
@@ -119,8 +127,9 @@ def main() -> None:
         argv = sys.argv.copy()
         if not any(Path(argument).is_file() for argument in argv[1:]):
             argv.append(str(corpus))
-        atheris.Setup(argv, fuzz_one_input)
-        atheris.Fuzz()
+        with atheris.instrument_imports():
+            atheris.Setup(argv, fuzz_one_input)
+            atheris.Fuzz()
 
 
 if __name__ == "__main__":

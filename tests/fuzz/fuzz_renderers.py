@@ -10,12 +10,6 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from github_security_report.render.markdown import _cell_text  # noqa: E402
-from github_security_report.render.slack_text import (  # noqa: E402
-    _fenced_cell,
-    _mrkdwn,
-)
-
 SEEDS = (
     b"ordinary text",
     b"a\\|b",
@@ -69,6 +63,9 @@ def check_fenced_cell(result: object) -> None:
 
 
 def fuzz_one_input(data: bytes) -> None:
+    from github_security_report.render.markdown import _cell_text
+    from github_security_report.render.slack_text import _fenced_cell, _mrkdwn
+
     text = _decode(data)
     check_markdown_cell(_cell_text(text))
     check_mrkdwn(_mrkdwn(text))
@@ -78,6 +75,15 @@ def fuzz_one_input(data: bytes) -> None:
 def main() -> None:
     import atheris
 
+    for function in (
+        _decode,
+        check_markdown_cell,
+        check_mrkdwn,
+        check_fenced_cell,
+        fuzz_one_input,
+    ):
+        atheris.instrument_func(function)
+
     with TemporaryDirectory(prefix="security-report-render-seeds-") as directory:
         corpus = Path(directory)
         for index, seed in enumerate(SEEDS):
@@ -85,8 +91,9 @@ def main() -> None:
         argv = sys.argv.copy()
         if not any(Path(argument).is_file() for argument in argv[1:]):
             argv.append(str(corpus))
-        atheris.Setup(argv, fuzz_one_input)
-        atheris.Fuzz()
+        with atheris.instrument_imports():
+            atheris.Setup(argv, fuzz_one_input)
+            atheris.Fuzz()
 
 
 if __name__ == "__main__":

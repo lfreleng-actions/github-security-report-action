@@ -11,10 +11,6 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from github_security_report.config.loader import loads, parse_report_day  # noqa: E402
-from github_security_report.config.models import Config, ReportDay  # noqa: E402
-from github_security_report.config.schema import ConfigError  # noqa: E402
-
 _VALID_CONFIG = b'{"organizations":[{"name":"lfreleng-actions"}]}'
 _WEEKDAYS = frozenset(
     {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
@@ -45,6 +41,9 @@ def _decode(data: bytes) -> str:
 
 def check_load_result(result: object, error: BaseException | None) -> None:
     """Require loads to return Config or its documented ConfigError."""
+    from github_security_report.config.models import Config
+    from github_security_report.config.schema import ConfigError
+
     if error is not None:
         assert isinstance(error, ConfigError)
     else:
@@ -55,6 +54,9 @@ def check_report_day_result(
     value: str, result: object, error: BaseException | None
 ) -> None:
     """Require report-day parsing to return ReportDay or ConfigError."""
+    from github_security_report.config.models import ReportDay
+    from github_security_report.config.schema import ConfigError
+
     normalised = value.strip().lower()
     if normalised == "always":
         expected = ReportDay(always=True)
@@ -74,6 +76,9 @@ def check_report_day_result(
 
 
 def fuzz_one_input(data: bytes) -> None:
+    from github_security_report.config.loader import loads, parse_report_day
+    from github_security_report.config.schema import ConfigError
+
     raw = _decode(data)
     try:
         result = loads(raw)
@@ -93,6 +98,14 @@ def fuzz_one_input(data: bytes) -> None:
 def main() -> None:
     import atheris
 
+    for function in (
+        _decode,
+        check_load_result,
+        check_report_day_result,
+        fuzz_one_input,
+    ):
+        atheris.instrument_func(function)
+
     with TemporaryDirectory(prefix="security-report-config-seeds-") as directory:
         corpus = Path(directory)
         for index, seed in enumerate(SEEDS):
@@ -100,8 +113,9 @@ def main() -> None:
         argv = sys.argv.copy()
         if not any(Path(argument).is_file() for argument in argv[1:]):
             argv.append(str(corpus))
-        atheris.Setup(argv, fuzz_one_input)
-        atheris.Fuzz()
+        with atheris.instrument_imports():
+            atheris.Setup(argv, fuzz_one_input)
+            atheris.Fuzz()
 
 
 if __name__ == "__main__":
