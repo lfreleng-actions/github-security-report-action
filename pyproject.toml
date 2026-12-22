@@ -65,7 +65,7 @@ dev = [
   "respx==0.23.1",
   "syrupy==7.0.4",
   "mypy==2.4.1",
-  "ruff==0.17.6",
+  "ruff==0.17.7",
   "types-jsonschema==4.26.0.20261006",
   "types-pyyaml==6.0.12.20261206",
 ]
@@ -97,7 +97,7 @@ dev = [
   "respx==0.23.1",
   "syrupy==7.0.4",
   "mypy==2.4.1",
-  "ruff==0.17.6",
+  "ruff==0.17.7",
   "types-jsonschema==4.26.0.20261006",
   "types-pyyaml==6.0.12.20261206",
 ]
