@@ -66,7 +66,7 @@ dev = [
   "syrupy==7.0.4",
   "mypy==2.5.0",
   "ruff==0.17.8",
-  "types-jsonschema==4.26.0.20261006",
+  "types-jsonschema==4.26.0.20261220",
   "types-pyyaml==6.0.12.20261220",
 ]
 
@@ -98,7 +98,7 @@ dev = [
   "syrupy==7.0.4",
   "mypy==2.5.0",
   "ruff==0.17.8",
-  "types-jsonschema==4.26.0.20261006",
+  "types-jsonschema==4.26.0.20261220",
   "types-pyyaml==6.0.12.20261220",
 ]
 # The build backend, mirroring [build-system] requires (keep the two in
