@@ -86,7 +86,7 @@ repos:
       - id: mypy
         additional_dependencies:
           - "httpx==0.29.0"
-          - "typer==0.29.4"
+          - "typer==0.29.5"
           - "rich==15.0.0"
           - "jinja2==3.1.6"
           - "jsonschema==4.26.0"
@@ -94,8 +94,8 @@ repos:
           - "pytest==9.2.0"
           - "respx==0.23.1"
           - "syrupy==7.0.4"
-          - "types-jsonschema==4.26.0.20261006"
-          - "types-PyYAML==6.0.12.20261217"
+          - "types-jsonschema==4.26.0.20261220"
+          - "types-PyYAML==6.0.12.20261220"
 
   - repo: https://github.com/btford/write-good
     rev: ab66ce10136dfad5146e69e70f82a3efac8842c1  # frozen: v1.0.8
