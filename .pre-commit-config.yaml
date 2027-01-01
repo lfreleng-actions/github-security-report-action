@@ -94,7 +94,7 @@ repos:
           - "pytest==9.2.0"
           - "respx==0.23.1"
           - "syrupy==7.0.4"
-          - "types-jsonschema==4.26.0.20261223"
+          - "types-jsonschema==4.26.0.20261224"
           - "types-PyYAML==6.0.12.20261223"
 
   - repo: https://github.com/btford/write-good
